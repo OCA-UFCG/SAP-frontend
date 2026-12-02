@@ -6,10 +6,12 @@ import { verifyCaptchaSecret } from "@/lib/captcha";
 import { verifyFirebaseWebApiKey } from "@/lib/email-verification-code";
 import { adminDb } from "@/lib/firebase-admin";
 import { isMailerConfigured, verifyMailer } from "@/lib/mailer";
+import { verifyContentfulManagementToken } from "@/services/indexCatalog/contentfulManagement";
 
 export type DependencyName =
   | "gee"
   | "contentful"
+  | "contentful_management"
   | "firebase"
   | "multicriteria"
   | "smtp"
@@ -53,6 +55,13 @@ export const SMTP_OK_TTL_MS = 10 * 60_000;
  */
 export const CONTENTFUL_OK_TTL_MS = 15 * 60_000;
 /**
+ * A chave de gestão do Contentful, que só o catálogo de índices usa. Ela pode
+ * vencer ou ser revogada a qualquer hora, sem deploy, e em 01/12/2026 isso
+ * parou o catálogo sem ninguém saber. Uma hora basta para o aviso e são ~50
+ * chamadas por dia à cota nos dois ambientes.
+ */
+export const CONTENTFUL_MANAGEMENT_OK_TTL_MS = 60 * 60_000;
+/**
  * A chave do captcha e a chave web do Firebase só mudam com um deploy novo, e
  * cada conferência é uma ida à Cloudflare ou ao Google. Como no SMTP, só o
  * sucesso é guardado.
@@ -84,6 +93,12 @@ const CHECKS: Record<DependencyName, () => Promise<void>> = {
       cache: "no-store",
     });
     contentfulOkUntil = Date.now() + CONTENTFUL_OK_TTL_MS;
+  },
+  async contentful_management() {
+    requireEnv("CONTENTFUL_MANAGEMENT_TOKEN");
+    if (contentfulManagementOkUntil > Date.now()) return;
+    await verifyContentfulManagementToken();
+    contentfulManagementOkUntil = Date.now() + CONTENTFUL_MANAGEMENT_OK_TTL_MS;
   },
   async firebase() {
     requireEnv("FIREBASE_CLIENT_EMAIL");
@@ -131,6 +146,7 @@ const CHECKS: Record<DependencyName, () => Promise<void>> = {
 
 let smtpOkUntil = 0;
 let contentfulOkUntil = 0;
+let contentfulManagementOkUntil = 0;
 let captchaOkUntil = 0;
 let firebaseWebOkUntil = 0;
 let cachedReport: { report: HealthReport; expiresAt: number } | null = null;
@@ -222,6 +238,7 @@ export function getHealthReport(): Promise<HealthReport> {
 export function resetHealthChecks() {
   smtpOkUntil = 0;
   contentfulOkUntil = 0;
+  contentfulManagementOkUntil = 0;
   captchaOkUntil = 0;
   firebaseWebOkUntil = 0;
   cachedReport = null;

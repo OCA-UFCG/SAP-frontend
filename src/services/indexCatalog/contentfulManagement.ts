@@ -62,6 +62,18 @@ export const TRANSLATION_PANEL_LAYER_FIELDS = [
   },
 ] as const;
 
+/** Falha da CMA com o status, para o health check dizer qual foi. */
+export class ContentfulManagementError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    /** O corpo que o Contentful mandou, para o log; não vai para a tela. */
+    readonly responseBody?: string,
+  ) {
+    super(message);
+  }
+}
+
 export interface ContentfulManagementConfig {
   spaceId: string;
   environment: string;
@@ -161,12 +173,35 @@ export async function contentfulManagementFetch<T>(
       return contentfulManagementFetch<T>(path, init, context, attempt + 1);
     }
 
-    throw new Error(
+    // A causa é a mesma em qualquer chamada, e quem lê é quem usa o catálogo.
+    if (response.status === 401) {
+      throw new ContentfulManagementError(
+        401,
+        `O Contentful recusou a chave que o SEDES usa para editar o catálogo (CONTENTFUL_MANAGEMENT_TOKEN). Ela venceu ou foi revogada, e o catálogo fica parado até a equipe de desenvolvimento gerar uma chave nova no Contentful e trocá-la no servidor.`,
+        text.slice(0, 1_000),
+      );
+    }
+
+    throw new ContentfulManagementError(
+      response.status,
       `${context} falhou com status ${response.status}: ${text.slice(0, 1_000)}`,
     );
   }
 
   return (text ? JSON.parse(text) : null) as T;
+}
+
+/**
+ * Confere se o Contentful ainda aceita a chave de gestão, com a chamada mais
+ * leve que o catálogo faz. Em 01/12/2026 a chave deixou de valer e o catálogo
+ * parou sem aviso; o health check usa isto para o monitor avisar.
+ */
+export async function verifyContentfulManagementToken() {
+  await contentfulManagementFetch(
+    "/locales?limit=1",
+    { method: "GET" },
+    "Verificação da chave de gestão do Contentful",
+  );
 }
 
 let defaultLocalePromise: Promise<string> | null = null;

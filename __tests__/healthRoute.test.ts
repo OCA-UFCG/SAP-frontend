@@ -48,6 +48,7 @@ vi.mock("@/lib/email-verification-code", () => ({
 
 import { GET } from "@/app/api/health/route";
 import {
+  CONTENTFUL_MANAGEMENT_OK_TTL_MS,
   CONTENTFUL_OK_TTL_MS,
   HEALTH_CHECK_TIMEOUT_MS,
   HEALTH_REPORT_TTL_MS,
@@ -66,13 +67,18 @@ beforeEach(() => {
   vi.stubEnv("SMTP_PASSWORD", "senha");
   vi.stubEnv("TURNSTILE_SECRET_KEY", "segredo");
   vi.stubEnv("NEXT_PUBLIC_FIREBASE_API_KEY", "chave-publica");
+  vi.stubEnv("CONTENTFUL_SPACE_ID", "espaco");
+  vi.stubEnv("CONTENTFUL_MANAGEMENT_TOKEN", "CFPAT-teste");
   pingGeeMock.mockReset().mockResolvedValue(undefined);
   getContentMock.mockReset().mockResolvedValue({ __typename: "Query" });
   firestoreGetMock.mockReset().mockResolvedValue({ exists: false });
   verifyMailerMock.mockReset().mockResolvedValue(true);
   verifyCaptchaSecretMock.mockReset().mockResolvedValue(undefined);
   verifyFirebaseWebApiKeyMock.mockReset().mockResolvedValue(undefined);
-  fetchMock.mockReset().mockResolvedValue(new Response("[]", { status: 200 }));
+  // Uma resposta nova por chamada: o backend e o Contentful leem o corpo.
+  fetchMock
+    .mockReset()
+    .mockImplementation(async () => new Response("[]", { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -96,6 +102,7 @@ describe("GET /api/health", () => {
     expect(Object.keys(body.dependencies).sort()).toEqual([
       "captcha",
       "contentful",
+      "contentful_management",
       "firebase",
       "firebase_web",
       "gee",
@@ -124,7 +131,11 @@ describe("GET /api/health", () => {
   });
 
   it("reports the HTTP status of a backend that is up but without its data", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 503 }));
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("http://backend")
+        ? new Response("{}", { status: 503 })
+        : new Response("[]", { status: 200 }),
+    );
 
     const body = await (await GET()).json();
 
@@ -213,6 +224,49 @@ describe("GET /api/health", () => {
     });
     expect(second.dependencies.contentful.ok).toBe(true);
     expect(getContentMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails when Contentful refuses the management key, as on 1 Dec 2026", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("https://api.contentful.com")
+        ? new Response(
+            '{"sys":{"type":"Error","id":"OrganizationAccessGrantRequired"},"message":"Access token invalid"}',
+            { status: 401 },
+          )
+        : new Response("[]", { status: 200 }),
+    );
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body.dependencies.contentful_management).toMatchObject({
+      ok: false,
+      error: "HTTP 401",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.contentful.com/spaces/espaco/environments/master/locales?limit=1",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer CFPAT-teste" },
+      }),
+    );
+  });
+
+  it("checks the Contentful management key only once an hour while it works", async () => {
+    vi.useFakeTimers();
+    const managementCalls = () =>
+      fetchMock.mock.calls.filter(([url]) =>
+        String(url).startsWith("https://api.contentful.com"),
+      ).length;
+
+    await GET();
+    await vi.advanceTimersByTimeAsync(HEALTH_REPORT_TTL_MS + 1);
+    await GET();
+    expect(managementCalls()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(CONTENTFUL_MANAGEMENT_OK_TTL_MS);
+    await GET();
+    expect(managementCalls()).toBe(2);
   });
 
   it("logs a failure once, not on every check while it lasts", async () => {
