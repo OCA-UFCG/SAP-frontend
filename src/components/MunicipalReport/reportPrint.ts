@@ -56,6 +56,10 @@ const PRINT_OVERRIDES = `
           .report-time-series,.report-spatial,.report-class-coverage{break-inside:auto;page-break-inside:auto}
           .report-map-frame,.report-chart-print,.report-class-bars-keep{break-inside:avoid;page-break-inside:avoid}
           .report-class-coverage>.report-block:has(.report-class-bars[data-print-split]){break-inside:auto;page-break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+          /* Sem isto, quando o primeiro grupo da lista longa não cabe no pé da
+             página, o cartão se parte antes dele e deixa ali só a borda vazia.
+             Assim o título e o cartão passam juntos para a página seguinte. */
+          .report-class-bars[data-print-split],.report-class-bars[data-print-split]>tbody:first-of-type{break-before:avoid;page-break-before:avoid}
           .report-narrative{break-inside:auto;page-break-inside:auto}
           .report-notes{break-inside:auto;page-break-inside:auto;margin-top:8mm!important;padding-top:5mm!important}
           .report-document-footer{break-inside:avoid;page-break-inside:avoid}

@@ -562,6 +562,14 @@ html[data-section-transition="grow"]::view-transition-old(platform-stage) {
     -webkit-box-decoration-break: clone;
   }
 
+  /* O primeiro grupo da lista longa fica junto do topo do cartão: sem isto, o
+     cartão se partia antes dele e deixava só a borda vazia no pé da página. */
+  .report-class-bars[data-print-split],
+  .report-class-bars[data-print-split] > tbody:first-of-type {
+    break-before: avoid;
+    page-break-before: avoid;
+  }
+
   .report-heading {
     break-after: avoid;
     page-break-after: avoid;

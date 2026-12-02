@@ -743,6 +743,11 @@ describe("MunicipalReportPreview", () => {
     expect(popupDocument.documentElement.outerHTML).toContain(
       ".report-class-coverage>.report-block:has(.report-class-bars[data-print-split]){break-inside:auto",
     );
+    // Regressão: o primeiro grupo da lista longa não cabia no pé da página, e
+    // o cartão ficava ali só com a borda vazia.
+    expect(popupDocument.documentElement.outerHTML).toContain(
+      ".report-class-bars[data-print-split],.report-class-bars[data-print-split]>tbody:first-of-type{break-before:avoid;page-break-before:avoid}",
+    );
     expect(popupDocument.title).toBe("Relatório-Abadia-de-Goiás-2026.pdf");
 
     const loadListener = vi
