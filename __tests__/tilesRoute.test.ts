@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { readVectorTileMock, tileSetFileExistsMock } = vi.hoisted(() => ({
@@ -64,6 +65,19 @@ describe("tiles route", () => {
     expect(readVectorTileMock).toHaveBeenCalledWith(
       expect.objectContaining({ id: "cities" }),
       { x: 0, y: 0, z: 0 },
+    );
+  });
+
+  it("serves the tile uncompressed, since Next drops Content-Encoding", async () => {
+    readVectorTileMock.mockResolvedValue(gzipSync(Buffer.from([1, 2, 3])));
+
+    const response = await callTilesRoute(
+      "https://example.test/api/tiles/0/0/0",
+    );
+
+    expect(response.headers.get("Content-Encoding")).toBeNull();
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
     );
   });
 

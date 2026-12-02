@@ -1,8 +1,15 @@
-import * as admin from "firebase-admin";
+import {
+  cert,
+  getApp,
+  getApps,
+  initializeApp,
+  type App,
+} from "firebase-admin/app";
+import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 
-let authInstance: admin.auth.Auth | null = null;
-let appInstance: admin.app.App | null = null;
+let authInstance: Auth | null = null;
+let appInstance: App | null = null;
 let firestoreInstance: Firestore | null = null;
 
 function normalizePrivateKey() {
@@ -27,12 +34,12 @@ function normalizePrivateKey() {
   return unquotedPrivateKey.replace(/\\n/g, "\n");
 }
 
-function getAdminApp(): admin.app.App {
+function getAdminApp(): App {
   if (appInstance) {
     return appInstance;
   }
 
-  if (!admin.apps.length) {
+  if (!getApps().length) {
     const projectId =
       process.env.FIREBASE_PROJECT_ID ||
       process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
@@ -45,26 +52,24 @@ function getAdminApp(): admin.app.App {
       );
     }
 
-    appInstance = admin.initializeApp({
-      credential: admin.credential.cert({
+    appInstance = initializeApp({
+      credential: cert({
         projectId,
         clientEmail,
         privateKey,
       }),
     });
   } else {
-    appInstance = admin.app();
+    appInstance = getApp();
   }
 
   return appInstance;
 }
 
-function getAdminAuth(): admin.auth.Auth {
+function getAdminAuth(): Auth {
   if (authInstance) return authInstance;
 
-  getAdminApp();
-
-  authInstance = admin.auth();
+  authInstance = getAuth(getAdminApp());
   return authInstance;
 }
 
@@ -77,7 +82,7 @@ function getAdminDb(): Firestore {
   return firestoreInstance;
 }
 
-export const adminAuth = new Proxy({} as admin.auth.Auth, {
+export const adminAuth = new Proxy({} as Auth, {
   get(target, prop, receiver) {
     const auth = getAdminAuth();
     const value = Reflect.get(auth, prop, receiver);
