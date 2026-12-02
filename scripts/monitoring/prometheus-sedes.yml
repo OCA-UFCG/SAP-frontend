@@ -25,6 +25,7 @@ scrape_configs:
     metric_relabel_configs:
       - { source_labels: [dependency], regex: gee, target_label: servico, replacement: Earth Engine }
       - { source_labels: [dependency], regex: contentful, target_label: servico, replacement: Contentful }
+      - { source_labels: [dependency], regex: contentful_management, target_label: servico, replacement: a chave de gestão do Contentful (catálogo de índices) }
       - { source_labels: [dependency], regex: firebase, target_label: servico, replacement: Firebase }
       - { source_labels: [dependency], regex: multicriteria, target_label: servico, replacement: o backend multicritério }
       - { source_labels: [dependency], regex: smtp, target_label: servico, replacement: o envio de e-mail (SMTP) }
