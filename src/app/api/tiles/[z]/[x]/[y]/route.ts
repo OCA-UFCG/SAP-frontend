@@ -1,4 +1,4 @@
-import { gzipSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
 import { parseTileCoordinates } from "../../../tileCoordinates";
 import { readVectorTile, tileSetFileExists } from "../../../tileDatabase";
 import { resolveTileSet } from "../../../tileSets";
@@ -8,14 +8,16 @@ export const runtime = "nodejs";
 const isGzip = (buf: Buffer) =>
   buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b;
 
+// O tile sai descomprimido. A partir do 16.4.6 o Next apaga o cabeçalho
+// `Content-Encoding` de toda resposta de rota (correção de segurança dele), e o
+// navegador receberia o gzip sem saber que é gzip: o mapa ficaria sem divisas.
 const buildTileResponse = (tileData: Buffer) => {
-  const body = isGzip(tileData) ? tileData : gzipSync(tileData);
+  const body = isGzip(tileData) ? gunzipSync(tileData) : tileData;
 
   return new Response(new Uint8Array(body), {
     status: 200,
     headers: {
       "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
-      "Content-Encoding": "gzip",
       "Content-Type": "application/vnd.mapbox-vector-tile",
     },
   });
