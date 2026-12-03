@@ -76,7 +76,7 @@
     "@storybook/addon-docs": "^10.6.5",
     "@storybook/addon-styling-webpack": "^3.0.0",
     "@storybook/addon-vitest": "^10.6.5",
-    "@storybook/nextjs": "^10.6.5",
+    "@storybook/nextjs": "^11.0.1",
     "@storybook/nextjs-vite": "^10.6.5",
     "@svgr/webpack": "^8.1.0",
     "@tailwindcss/postcss": "^4.1.18",
