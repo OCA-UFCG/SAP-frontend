@@ -117,11 +117,21 @@ export async function buildCachedMunicipalReport(
   return selectAnalyses(report, analysisIds);
 }
 
+/**
+ * Mantém prontos os relatórios dos 41 recortes agregados.
+ *
+ * Roda a cada volta do aquecimento (10 min) e renova o prazo do relatório que
+ * já está em cache. Sem a renovação, o prazo de 20 min vencia a cada três
+ * voltas e todos os 41 eram remontados de uma vez, ocupando a CPU por ~4 min:
+ * nesse intervalo o site ficava lento e o /api/health estourava o tempo. Dado
+ * novo não fica preso por causa disso: a versão das camadas e a geração das
+ * linhas estatísticas estão na chave, e publicar pelo catálogo limpa o cache.
+ */
 export async function warmAggregateReports(): Promise<number> {
   let warmed = 0;
   for (const locationKey of AGGREGATE_REPORT_KEYS) {
     try {
-      await buildCachedMunicipalReport(locationKey, REPORT_DEFAULT_PERIOD);
+      await loadCachedReport(locationKey, REPORT_DEFAULT_PERIOD, {}, { renew: true });
       warmed += 1;
     } catch (error) {
       console.warn(`[municipalReport] falha ao aquecer o relatório de ${locationKey}.`, error);
@@ -134,6 +144,7 @@ async function loadCachedReport(
   locationKey: string,
   requestedPeriod: string,
   dependencies: ReportDependencies,
+  { renew = false }: { renew?: boolean } = {},
 ): Promise<MunicipalReportData> {
   const panelLayers = await getPanelLayers();
   const selected = dependencies.analysisIds?.length
@@ -157,6 +168,7 @@ async function loadCachedReport(
   const current = cache.get(key);
 
   if (current?.value && current.expiresAt > now) {
+    if (renew) current.expiresAt = now + TTL_MS;
     markAsRecentlyUsed(key, current);
     dependencies.onTiming?.("report_cache", 0, "Cache do relatório: hit");
     return current.value;
