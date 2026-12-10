@@ -233,5 +233,35 @@ describe("municipal report cache", () => {
       await buildCachedMunicipalReport("br", "2026", { analysisIds: ["seca"] });
       expect(buildMunicipalReport).not.toHaveBeenCalled();
     });
+
+    // Regressão: o aquecimento roda a cada 10 min e o relatório vale 20 min.
+    // Sem renovar o prazo, a terceira volta encontrava os 41 vencidos e
+    // remontava todos de uma vez, travando o servidor por ~4 min a cada 30.
+    it("renova o prazo dos agregados em vez de remontá-los a cada 30 min", async () => {
+      vi.useFakeTimers();
+      try {
+        await warmAggregateReports();
+        vi.mocked(buildMunicipalReport).mockClear();
+
+        for (let lap = 0; lap < 6; lap += 1) {
+          vi.advanceTimersByTime(10 * 60_000);
+          await warmAggregateReports();
+        }
+
+        expect(buildMunicipalReport).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("remonta o agregado quando a versão dos dados muda", async () => {
+      await warmAggregateReports();
+      vi.mocked(buildMunicipalReport).mockClear();
+
+      panelLayersFixture[0] = { id: "cdi", reportSeriesConfig: { datasetVersion: "v2" } };
+      await warmAggregateReports();
+
+      expect(buildMunicipalReport).toHaveBeenCalledTimes(41);
+    });
   });
 });
