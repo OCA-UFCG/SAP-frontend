@@ -51,7 +51,30 @@ export async function readJsonBody(request: Request) {
   }
 }
 
+/**
+ * O Contentful recusa a escrita feita sobre uma versão da entry que já mudou.
+ * Na prática é um clique anterior que demorou e gravou primeiro.
+ */
+const VERSION_CONFLICT_MESSAGE =
+  "Outra gravação deste índice terminou antes desta, provavelmente um clique anterior que demorou a responder. Recarregue a página para ver o que ficou gravado e, se faltar algo, salve de novo.";
+
+function isVersionConflict(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { status?: unknown }).status === 409
+  );
+}
+
 export function catalogErrorResponse(error: unknown) {
+  if (isVersionConflict(error)) {
+    console.error("Erro no catálogo de índices:", error);
+    return NextResponse.json(
+      { error: VERSION_CONFLICT_MESSAGE },
+      { status: 409, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const message =
     error instanceof Error ? error.message : "Falha inesperada no catálogo.";
   const validation = getCatalogValidationFromError(error);

@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestCatalogPreview } from "@/components/IndexCatalog/catalogApiClient";
+import {
+  CATALOG_NETWORK_ERROR_MESSAGE,
+  catalogApiRequest,
+  requestCatalogPreview,
+} from "@/components/IndexCatalog/catalogApiClient";
 
 const ENTRY_ID = "3krF2PQrHucOIks4RQFDQd";
 const PREVIEW_PATH = `/api/index-catalog/drafts/${ENTRY_ID}/preview`;
@@ -83,7 +87,7 @@ describe("requestCatalogPreview", () => {
 
     await expect(
       requestCatalogPreview(ENTRY_ID, "k".repeat(10), STARTED_AT),
-    ).rejects.toThrow(/Failed to fetch/u);
+    ).rejects.toThrow(CATALOG_NETWORK_ERROR_MESSAGE);
   });
 
   it("mantém o erro original quando não há prévia para recuperar", async () => {
@@ -98,7 +102,7 @@ describe("requestCatalogPreview", () => {
 
     await expect(
       requestCatalogPreview(ENTRY_ID, "k".repeat(10), STARTED_AT),
-    ).rejects.toThrow(/Failed to fetch/u);
+    ).rejects.toThrow(CATALOG_NETWORK_ERROR_MESSAGE);
   });
 
   it("mantém o erro de validação do servidor em vez de tentar recuperar", async () => {
@@ -134,5 +138,37 @@ describe("requestCatalogPreview", () => {
     await expect(
       requestCatalogPreview(ENTRY_ID, "k".repeat(10), STARTED_AT),
     ).resolves.toMatchObject({ entryId: ENTRY_ID });
+  });
+});
+
+describe("catalogApiRequest", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  // No beta, o "Failed to fetch" cru apareceu ao salvar o CDI com o servidor
+  // ocupado; a gravação tinha entrado mesmo assim.
+  it("troca o erro de rede do navegador por uma instrução ao operador", async () => {
+    fetchMock.mockRejectedValueOnce(connectionCut());
+
+    await expect(
+      catalogApiRequest(`/api/index-catalog/drafts/${ENTRY_ID}`, {
+        method: "PUT",
+        body: "{}",
+      }),
+    ).rejects.toThrow(CATALOG_NETWORK_ERROR_MESSAGE);
+  });
+
+  it("mantém o cancelamento como cancelamento", async () => {
+    fetchMock.mockRejectedValueOnce(
+      new DOMException("The operation was aborted.", "AbortError"),
+    );
+
+    await expect(
+      catalogApiRequest("/api/index-catalog/new-data"),
+    ).rejects.toMatchObject({ name: "AbortError" });
   });
 });

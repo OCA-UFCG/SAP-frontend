@@ -7,6 +7,9 @@ export interface CatalogApiErrorBody {
   validation?: IndexCatalogPreview["validation"];
 }
 
+export const CATALOG_NETWORK_ERROR_MESSAGE =
+  "O servidor não respondeu a tempo. A alteração pode ter sido gravada mesmo assim: recarregue a página e confira o índice antes de tentar de novo.";
+
 /**
  * Cliente das rotas do catálogo: mesma origem, JSON, e o erro do servidor
  * preservado com a validação para a tela poder listar cada problema.
@@ -15,14 +18,26 @@ export async function catalogApiRequest<T>(
   path: string,
   options: RequestInit = {},
 ) {
-  const response = await fetch(path, {
-    credentials: "same-origin",
-    ...options,
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers ?? {}),
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      credentials: "same-origin",
+      ...options,
+      headers: {
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers ?? {}),
+      },
+    });
+  } catch (reason) {
+    // O navegador só diz "Failed to fetch" quando a conexão cai antes da
+    // resposta — no beta, o servidor ocupado por minutos fazia a rede desistir
+    // de esperar. O servidor costuma terminar a gravação mesmo assim, e o
+    // segundo clique dava conflito com a primeira.
+    if (reason instanceof DOMException && reason.name === "AbortError") {
+      throw reason;
+    }
+    throw new Error(CATALOG_NETWORK_ERROR_MESSAGE);
+  }
   const body = (await response
     .json()
     .catch(() => ({}))) as CatalogApiErrorBody & T;

@@ -27,4 +27,24 @@ describe("index catalog HTTP errors", () => {
       error: "Cadastre pelo menos uma classe ou medida.",
     });
   });
+
+  // Dois cliques em "Salvar" com o servidor lento: o primeiro grava, o
+  // segundo chega com a versão antiga e o Contentful recusa.
+  it("explica o conflito de versão do Contentful em vez de mostrar o JSON", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = catalogErrorResponse(
+      Object.assign(
+        new Error(
+          'Atualização da entry x falhou com status 409: {"sys":{"id":"VersionMismatch"}}',
+        ),
+        { status: 409 },
+      ),
+    );
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toMatch(/Recarregue a página/u);
+    expect(body.error).not.toMatch(/VersionMismatch/u);
+  });
 });
