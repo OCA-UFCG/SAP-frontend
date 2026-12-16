@@ -554,7 +554,8 @@ duas fontes.
 Uma opção sem camada para o que está escolhido nos filtros de cima aparece
 apagada; quando a escolha atual deixa de existir, vale a primeira opção
 disponível (`resolveForecastSelection` em `src/utils/forecastGroup.ts`). Sem
-previsão no mapa, o cartão liga a primeira opção de cada filtro.
+previsão no mapa, o cartão liga o Valor previsto (`Acumulado`) na primeira
+opção dos outros filtros.
 
 ### Mesmo índice, outras fontes
 
