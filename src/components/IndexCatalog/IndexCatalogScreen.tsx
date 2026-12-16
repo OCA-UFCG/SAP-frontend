@@ -1377,6 +1377,7 @@ export function IndexCatalogScreen() {
           void changePublication(item, action)
         }
         onReviewDeletion={(item) => void reviewDeletion(item)}
+        onBulkUpdated={loadItems}
       />
 
       {legacyItem && (

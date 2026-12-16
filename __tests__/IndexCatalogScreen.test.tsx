@@ -623,6 +623,119 @@ describe("IndexCatalogScreen v2", () => {
     expect(fetchMock.mock.calls[1][0]).toBe("/api/index-catalog/new-data");
   });
 
+  it("atualiza todos os desatualizados de uma vez e segue quando um falha", async () => {
+    const outdated = (entryId: string, name: string) => ({
+      ...publishedItem,
+      entryId,
+      name,
+      panelLayerId: entryId,
+    });
+    const items = [outdated("cdi", "CDI"), outdated("aridez", "Aridez")];
+    const newData = {
+      checkedAt: "2026-12-16T12:00:00.000Z",
+      status: "new-data",
+      message: "1 período(s) novo(s) na pasta do Earth Engine.",
+      knownPeriods: ["2025"],
+      newPeriods: ["2026"],
+      updatedAssets: [],
+    };
+    let scans = 0;
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (url === "/api/index-catalog") return jsonResponse({ items });
+      if (url === "/api/index-catalog/new-data") {
+        scans += 1;
+        // A varredura recomeça depois do lote e demora: o resumo não pode
+        // sumir enquanto ela não volta.
+        return scans === 1
+          ? jsonResponse({
+              checkedAt: "2026-12-16T12:00:00.000Z",
+              checked: 2,
+              failed: 0,
+              checks: { cdi: newData, aridez: newData },
+            })
+          : new Promise<Response>((resolve) =>
+              setTimeout(
+                () =>
+                  resolve(
+                    jsonResponse({
+                      checkedAt: "2026-12-16T12:10:00.000Z",
+                      checked: 2,
+                      failed: 0,
+                      checks: { aridez: newData },
+                    }),
+                  ),
+                50,
+              ),
+            );
+      }
+      if (url.endsWith("/aridez/preview")) {
+        return init?.method === "POST"
+          ? jsonResponse(
+              { error: "A tabela de 2026 não tem a coluna ano." },
+              400,
+            )
+          : jsonResponse({ error: "Sem prévia." }, 400);
+      }
+      if (url.endsWith("/preview")) {
+        return jsonResponse({
+          entryId: "cdi",
+          validation: { validatedAt: new Date().toISOString(), errors: [] },
+        });
+      }
+      if (url.endsWith("/publish")) {
+        return jsonResponse({ entryId: "cdi", panelLayerId: "cdi" });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<IndexCatalogScreen />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Atualizar todos (2)" }),
+    );
+    // Nada roda antes da confirmação, que lista quem vai ser republicado.
+    const confirmation = screen.getByRole("group", {
+      name: "Confirmar a atualização",
+    });
+    expect(within(confirmation).getByText("CDI")).toBeInTheDocument();
+    expect(within(confirmation).getByText("Aridez")).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
+    ).toBe(false);
+
+    fireEvent.click(
+      within(confirmation).getByRole("button", {
+        name: "Validar e republicar",
+      }),
+    );
+
+    expect(
+      await screen.findByText("1 índice atualizado e republicado."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("A tabela de 2026 não tem a coluna ano."),
+    ).toBeInTheDocument();
+    // Depois da varredura nova, só quem falhou continua na seção, e o resumo
+    // segue na tela.
+    await waitFor(() => expect(scans).toBe(2));
+    expect(
+      await screen.findByRole("button", { name: "Atualizar este índice" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("1 índice atualizado e republicado."),
+    ).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls
+        .filter(([, init]) => init?.method === "POST")
+        .map(([url]) => String(url)),
+    ).toEqual([
+      "/api/index-catalog/drafts/cdi/preview",
+      "/api/index-catalog/drafts/cdi/publish",
+      "/api/index-catalog/drafts/aridez/preview",
+    ]);
+  });
+
   // A varredura é a parte lenta da tela: sem índice publicado criado pelo
   // catálogo não há pasta nenhuma para listar, e pedi-la seria desperdício.
   it("não pede a varredura quando não há índice publicado para verificar", async () => {

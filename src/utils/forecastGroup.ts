@@ -151,6 +151,33 @@ export function resolveForecastSelection(
 }
 
 /**
+ * O tipo que o cartão abre sem previsão no mapa: o valor previsto
+ * ("Acumulado" no catálogo, "Valor previsto" na tela).
+ */
+export const DEFAULT_FORECAST_KIND = "Acumulado";
+
+/**
+ * A previsão que o cartão liga quando nenhuma está no mapa: a primeira opção de
+ * cada filtro entre as que têm o Valor previsto. Sem filtrar antes, a fonte
+ * escolhida primeiro podia não ter esse tipo, e o cartão abria na Anomalia.
+ * Sem nenhum Valor previsto publicado, vale a primeira opção de cada filtro.
+ *
+ * @example
+ * resolveDefaultForecastSelection(members)?.kind; // "Acumulado"
+ */
+export function resolveDefaultForecastSelection(
+  members: readonly ForecastMember[],
+): ForecastMember | null {
+  const withDefaultKind = members.filter((member) =>
+    sameFacet(member.kind, DEFAULT_FORECAST_KIND),
+  );
+  return resolveForecastSelection(
+    withDefaultKind.length > 0 ? withDefaultKind : members,
+    {},
+  );
+}
+
+/**
  * As opções de cada filtro diante da camada escolhida.
  *
  * @example

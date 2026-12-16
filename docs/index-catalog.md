@@ -479,6 +479,14 @@ republicado.
 A tela não pede a varredura quando não há nenhum índice publicado de escopo
 completo: não existe pasta para listar, e a chamada seria desperdício.
 
+O botão **Atualizar todos** da seção (`CatalogBulkUpdateButton`) faz, para cada
+índice dela e um de cada vez, o que o operador fazia abrindo o índice: `POST
+.../preview` e, se passar, `POST .../publish`. A validação lê a configuração já
+gravada na entry, sem o formulário. Antes de começar, uma confirmação lista os
+índices e avisa quem tem alteração em rascunho, porque ela vai ao ar junto. Um
+índice que falha não interrompe os outros: ele continua na seção, e o motivo
+aparece abaixo do botão.
+
 ### Imagem de prévia do mapa
 
 O cartão do índice no Monitoramento é o campo `previewMap` do `panelLayer` —
@@ -554,7 +562,8 @@ duas fontes.
 Uma opção sem camada para o que está escolhido nos filtros de cima aparece
 apagada; quando a escolha atual deixa de existir, vale a primeira opção
 disponível (`resolveForecastSelection` em `src/utils/forecastGroup.ts`). Sem
-previsão no mapa, o cartão liga a primeira opção de cada filtro.
+previsão no mapa, o cartão liga o Valor previsto (`Acumulado`) na primeira
+opção dos outros filtros.
 
 ### Mesmo índice, outras fontes
 

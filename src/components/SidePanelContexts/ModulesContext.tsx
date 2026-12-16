@@ -25,7 +25,7 @@ import {
 } from "@/utils/layerSubgroups";
 import {
   getForecastMembers,
-  resolveForecastSelection,
+  resolveDefaultForecastSelection,
 } from "@/utils/forecastGroup";
 import { groupBySource } from "@/utils/sourceGroup";
 import { useMonitoringListState } from "./monitoringListState";
@@ -261,13 +261,13 @@ export function ModulesContext({
   );
 
   // O cartão das previsões liga a previsão que já está no mapa ou, sem
-  // nenhuma, a primeira opção de cada filtro; o detalhamento abre nela e os
-  // filtros trocam a partir dali.
+  // nenhuma, o Valor previsto na primeira opção dos outros filtros; o
+  // detalhamento abre nela e os filtros trocam a partir dali.
   const forecastCardLayer = useMemo(() => {
     const activeMember = forecastMembers.find(
       (member) => member.layer.id === activeEEData?.id,
     );
-    return (activeMember ?? resolveForecastSelection(forecastMembers, {}))
+    return (activeMember ?? resolveDefaultForecastSelection(forecastMembers))
       ?.layer;
   }, [forecastMembers, activeEEData?.id]);
 

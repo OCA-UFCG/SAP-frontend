@@ -7,6 +7,7 @@ import {
   getForecastEmissionDate,
   getForecastFilterOptions,
   getForecastMembers,
+  resolveDefaultForecastSelection,
   resolveForecastSelection,
   type ForecastMember,
 } from "@/utils/forecastGroup";
@@ -111,6 +112,36 @@ describe("resolveForecastSelection", () => {
 
   it("sem previsões, não escolhe nada", () => {
     expect(resolveForecastSelection([], {})).toBeNull();
+  });
+});
+
+describe("resolveDefaultForecastSelection", () => {
+  it("abre no Valor previsto mesmo quando a primeira fonte não o tem", () => {
+    // CPTEC vem antes de INMET, mas só o INMET tem Acumulado.
+    expect(resolveDefaultForecastSelection(members)?.layer.id).toBe(
+      "inmet-p-acumulado",
+    );
+  });
+
+  it("com Valor previsto nas duas fontes, fica na primeira", () => {
+    const withCptec = getForecastMembers([
+      ...LAYERS,
+      forecastLayer("cptec-p-acumulado", "CPTEC", "Precipitação", "Acumulado"),
+    ]);
+
+    expect(resolveDefaultForecastSelection(withCptec)?.layer.id).toBe(
+      "cptec-p-acumulado",
+    );
+  });
+
+  it("sem Valor previsto publicado, cai na primeira opção de cada filtro", () => {
+    const withoutAccumulated = members.filter(
+      (candidate) => candidate.kind !== "Acumulado",
+    );
+
+    expect(
+      resolveDefaultForecastSelection(withoutAccumulated)?.layer.id,
+    ).toBe("cptec-p-mensal");
   });
 });
 
