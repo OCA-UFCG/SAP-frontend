@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CatalogBulkUpdateButton } from "@/components/IndexCatalog/CatalogBulkUpdateButton";
 import { CatalogNewDataButton } from "@/components/IndexCatalog/CatalogNewDataButton";
 import {
   splitCatalogItemsIntoSections,
@@ -46,6 +47,8 @@ interface CatalogIndexSectionsProps {
     action: "publish" | "unpublish",
   ) => void;
   onReviewDeletion: (item: IndexCatalogItem) => void;
+  /** Recarrega a listagem depois do "Atualizar todos". */
+  onBulkUpdated: () => Promise<unknown>;
 }
 
 function CatalogIndexCard({
@@ -67,6 +70,7 @@ function CatalogIndexCard({
   | "newDataChecks"
   | "scanningNewData"
   | "newDataFailures"
+  | "onBulkUpdated"
 >) {
   return (
     <article className="rounded-lg border border-stone-200 p-4">
@@ -181,6 +185,7 @@ export function CatalogIndexSections({
   newDataChecks,
   scanningNewData,
   newDataFailures,
+  onBulkUpdated,
   ...cardProps
 }: CatalogIndexSectionsProps) {
   const [search, setSearch] = useState("");
@@ -270,6 +275,19 @@ export function CatalogIndexSections({
                 </button>
                 {open && (
                   <div className="px-4 pb-4">
+                    {/* Fica montado mesmo com a seção vazia: o resumo do que
+                        foi atualizado precisa continuar na tela depois que
+                        os índices saem daqui. */}
+                    {section.key === "published-outdated" && (
+                      <CatalogBulkUpdateButton
+                        // Sem botão enquanto a varredura não responde; o
+                        // componente continua montado para não perder o
+                        // resumo, já que a varredura recomeça ao fim.
+                        items={scanningNewData ? [] : section.items}
+                        buttonClass={cardProps.buttonClass}
+                        onFinished={onBulkUpdated}
+                      />
+                    )}
                     {section.items.length === 0 ? (
                       <p className="text-sm text-stone-500">
                         {section.key === "published-outdated"
