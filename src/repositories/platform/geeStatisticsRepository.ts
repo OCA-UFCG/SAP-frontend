@@ -760,6 +760,44 @@ function groupStatisticsRowsByPeriod(
   return rowsByPeriod;
 }
 
+// Um agrupamento por série de linhas em cache, e dentro dela por convenção de
+// período (a mesma série pode ser lida por fontes com colunas diferentes). O
+// WeakMap solta o agrupamento junto com as linhas quando o cache as descarta.
+const rowsByPeriodBySeries = new WeakMap<
+  Record<string, unknown>[],
+  Map<string, Map<string, Record<string, unknown>[]>>
+>();
+
+/**
+ * `groupStatisticsRowsByPeriod` guardado para a série: o relatório e o
+ * recorte Brasil pedem a série período a período, e cada pedido filtrava a
+ * série inteira. No CDI são 26 mil linhas para 926 decêndios em cada um dos
+ * 41 recortes agregados: depois de uma tabela mudar, o aquecimento passava
+ * mais de 70 s de CPU nesse filtro, com o servidor parado por até 60 s
+ * seguidos.
+ */
+function getStatisticsRowsByPeriod(
+  source: ResolvedGeeStatisticsSource,
+  rows: Record<string, unknown>[],
+): Map<string, Record<string, unknown>[]> {
+  const convention = [
+    source.periodGranularity,
+    source.properties.date,
+    source.properties.year,
+  ].join("|");
+  let bySeries = rowsByPeriodBySeries.get(rows);
+  if (!bySeries) {
+    bySeries = new Map();
+    rowsByPeriodBySeries.set(rows, bySeries);
+  }
+  let rowsByPeriod = bySeries.get(convention);
+  if (!rowsByPeriod) {
+    rowsByPeriod = groupStatisticsRowsByPeriod(source, rows);
+    bySeries.set(convention, rowsByPeriod);
+  }
+  return rowsByPeriod;
+}
+
 /**
  * Qual leitura do Earth Engine responde por um território.
  *
@@ -850,7 +888,11 @@ async function loadGeeStatisticsRows(
     locationKey,
   );
 
-  return rows.filter((row) => matchesStatisticsPeriod(source, row, yearKey));
+  const periodKey =
+    source.periodGranularity === "year" ? String(Number(yearKey)) : yearKey;
+  return (getStatisticsRowsByPeriod(source, rows).get(periodKey) ?? []).filter(
+    (row) => matchesStatisticsPeriod(source, row, yearKey),
+  );
 }
 
 /**
